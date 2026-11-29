@@ -4,6 +4,8 @@ import type { Building } from '../types'
 export const LOTS = 8
 export const W = 680
 export const H = 450
+// 그림이 커질 수 있는 최대 배율. 패널이 이보다 좁으면 패널 폭에 맞춰져요.
+export const DRAW_SCALE = 3
 
 // 건물 자리 8곳 (화면 좌표, 땅에 닿는 가운데). 0번은 메인 세션.
 const LOT_XY: ReadonlyArray<readonly [number, number]> = [
@@ -258,8 +260,9 @@ export function villageSvg(list: readonly Building[]): string {
   const f = 12 * Math.max(k, 0.6)
   const moonX = v.x + v.w - 30 * k
   const moonY = v.y + 38 * k
+  // 그림 자체 크기를 크게 적어 두면 패널 폭에 맞춰 줄어들어요. 그래서 넓은 패널도 꽉 채워요.
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${v.x.toFixed(1)} ${v.y.toFixed(1)} ${v.w.toFixed(1)} ${v.h.toFixed(1)}" width="${W}" height="${H}" overflow="hidden" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${v.x.toFixed(1)} ${v.y.toFixed(1)} ${v.w.toFixed(1)} ${v.h.toFixed(1)}" width="${W * DRAW_SCALE}" height="${H * DRAW_SCALE}" preserveAspectRatio="xMidYMid meet" overflow="hidden" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif">` +
     `<defs>` +
     `<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1030"/><stop offset="1" stop-color="#2a3170"/></linearGradient>` +
     `<radialGradient id="halo"><stop offset="0" stop-color="#ffcf6b" stop-opacity="0.55"/><stop offset="1" stop-color="#ffcf6b" stop-opacity="0"/></radialGradient>` +

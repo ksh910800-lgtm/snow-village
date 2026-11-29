@@ -1,6 +1,6 @@
 {
   "name": "snow-village",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "눈 내리는 아이소메트릭 마을 패널: 작업·에이전트마다 건물이 생기고, 일하는 중이면 불이 켜져요.",
   "types": "./types/index.d.ts",
   "license": "MIT"
