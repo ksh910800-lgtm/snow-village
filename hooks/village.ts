@@ -154,14 +154,14 @@ function snow(count: number): string {
   const r = rng(7)
   const out: string[] = []
   for (let k = 0; k < count; k++) {
-    const x = r() * W
+    const x = 4 + r() * (W - 28)
     const size = 0.8 + r() * 1.9
     const dur = 7 + r() * 9
     const sway = 6 + r() * 14
     const begin = -(r() * dur)
     out.push(
       `<circle cx="0" cy="0" r="${size.toFixed(2)}" fill="#ffffff" opacity="${(0.55 + r() * 0.45).toFixed(2)}">` +
-        `<animateTransform attributeName="transform" type="translate" values="${x.toFixed(0)},-8; ${(x + sway).toFixed(0)},${(H / 2).toFixed(0)}; ${x.toFixed(0)},${H + 8}" dur="${dur.toFixed(1)}s" begin="${begin.toFixed(1)}s" repeatCount="indefinite"/>` +
+        `<animateTransform attributeName="transform" type="translate" values="${x.toFixed(0)},2; ${(x + sway).toFixed(0)},${(H / 2).toFixed(0)}; ${x.toFixed(0)},${H - 2}" dur="${dur.toFixed(1)}s" begin="${begin.toFixed(1)}s" repeatCount="indefinite"/>` +
         `</circle>`,
     )
   }
@@ -172,11 +172,37 @@ function stars(): string {
   const r = rng(42)
   let s = ''
   for (let k = 0; k < 28; k++) {
-    const x = r() * W
+    const x = 4 + r() * (W - 28)
     const y = r() * 120
     s += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(0.5 + r()).toFixed(1)}" fill="#fff" opacity="0.6"><animate attributeName="opacity" values="0.2;0.8;0.2" dur="${(2 + r() * 4).toFixed(1)}s" repeatCount="indefinite"/></circle>`
   }
   return s
+}
+
+// 다각형을 그림 테두리(0..W, 0..H) 안으로 잘라요. 앱이 SVG 자르기를 무시해도 밖으로 안 나가게.
+type P = readonly [number, number]
+function clipToFrame(poly: readonly P[]): string {
+  const edges: Array<[(q: P) => boolean, (a: P, b: P) => P]> = [
+    [q => q[0] >= 0, (a, b) => [0, a[1] + ((b[1] - a[1]) * (0 - a[0])) / (b[0] - a[0])]],
+    [q => q[0] <= W, (a, b) => [W, a[1] + ((b[1] - a[1]) * (W - a[0])) / (b[0] - a[0])]],
+    [q => q[1] >= 0, (a, b) => [a[0] + ((b[0] - a[0]) * (0 - a[1])) / (b[1] - a[1]), 0]],
+    [q => q[1] <= H, (a, b) => [a[0] + ((b[0] - a[0]) * (H - a[1])) / (b[1] - a[1]), H]],
+  ]
+  let out: P[] = [...poly]
+  for (const [inside, cross] of edges) {
+    const src = out
+    out = []
+    src.forEach((cur, i) => {
+      const prev = src[(i + src.length - 1) % src.length] as P
+      if (inside(cur)) {
+        if (!inside(prev)) out.push(cross(prev, cur))
+        out.push(cur)
+      } else if (inside(prev)) {
+        out.push(cross(prev, cur))
+      }
+    })
+  }
+  return out.map(q => pt(q[0], q[1])).join(' ')
 }
 
 export function villageSvg(list: readonly Building[]): string {
@@ -186,8 +212,8 @@ export function villageSvg(list: readonly Building[]): string {
     .map(b => ({ b, xy: LOT_XY[b.slot] ?? [340, 300] }))
     .sort((a, z) => a.xy[1] - z.xy[1])
   // 아이소메트릭 땅(마름모)과 길
-  const ground = `<polygon points="${pt(W / 2, 120)} ${pt(W + 60, 290)} ${pt(W / 2, H + 170)} ${pt(-60, 290)}" fill="#c9d3ec"/>`
-  const ground2 = `<polygon points="${pt(W / 2, 126)} ${pt(W + 50, 290)} ${pt(W / 2, H + 160)} ${pt(-50, 290)}" fill="#bcc7e4"/>`
+  const ground = `<polygon points="${clipToFrame([[W / 2, 120], [W + 60, 290], [W / 2, H + 170], [-60, 290]])}" fill="#c9d3ec"/>`
+  const ground2 = `<polygon points="${clipToFrame([[W / 2, 126], [W + 50, 290], [W / 2, H + 160], [-50, 290]])}" fill="#bcc7e4"/>`
   const road =
     `<polyline points="${pt(40, 260)} ${pt(340, 410)} ${pt(640, 260)}" fill="none" stroke="#a7b2d2" stroke-width="16" stroke-linejoin="round" opacity="0.8"/>` +
     `<polyline points="${pt(340, 150)} ${pt(340, 420)}" fill="none" stroke="#a7b2d2" stroke-width="12" opacity="0.6"/>`
