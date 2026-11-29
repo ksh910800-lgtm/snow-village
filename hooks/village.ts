@@ -196,12 +196,14 @@ export function villageSvg(list: readonly Building[]): string {
     tree(655, 395, 1.2) + lamp(255, 312) + lamp(430, 312) + lamp(345, 245)
   const title = `작업 마을 · 건물 ${list.length}채 · 불 켜진 곳 ${active}`
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" overflow="hidden" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif">` +
     `<defs>` +
     `<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1030"/><stop offset="1" stop-color="#2a3170"/></linearGradient>` +
     `<radialGradient id="halo"><stop offset="0" stop-color="#ffcf6b" stop-opacity="0.55"/><stop offset="1" stop-color="#ffcf6b" stop-opacity="0"/></radialGradient>` +
     `<filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>` +
+    `<clipPath id="frame"><rect width="${W}" height="${H}" rx="10"/></clipPath>` +
     `</defs>` +
+    `<g clip-path="url(#frame)">` +
     `<rect width="${W}" height="${H}" fill="url(#sky)"/>` +
     stars() +
     `<circle cx="610" cy="48" r="16" fill="#f4f1d8" opacity="0.9"/><circle cx="603" cy="43" r="15" fill="#151b44" opacity="0.9"/>` +
@@ -211,6 +213,7 @@ export function villageSvg(list: readonly Building[]): string {
     snow(70) +
     `<rect x="10" y="10" rx="8" width="${(textWidth(title, 12) + 20).toFixed(0)}" height="26" fill="#0b0f2a" fill-opacity="0.75" stroke="#3d4580"/>` +
     `<text x="20" y="27" font-size="12" font-weight="700" fill="#e9ecff">${esc(title)}</text>` +
+    `</g>` +
     `</svg>`
   )
 }
