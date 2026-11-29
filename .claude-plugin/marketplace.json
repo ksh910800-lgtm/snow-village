@@ -1,0 +1,5 @@
+{
+  "name": "snow-village",
+  "owner": { "name": "ksh910800-lgtm" },
+  "plugins": [{ "name": "snow-village", "source": "./" }]
+}
