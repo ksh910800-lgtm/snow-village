@@ -150,43 +150,46 @@ function lamp(x: number, y: number): string {
   )
 }
 
-function snow(count: number): string {
+type Rect = { x: number; y: number; w: number; h: number }
+
+function snow(count: number, v: Rect, k: number): string {
   const r = rng(7)
   const out: string[] = []
-  for (let k = 0; k < count; k++) {
-    const x = 4 + r() * (W - 28)
-    const size = 0.8 + r() * 1.9
+  for (let n = 0; n < count; n++) {
+    const x = v.x + 4 * k + r() * (v.w - 28 * k)
+    const size = (0.8 + r() * 1.9) * k
     const dur = 7 + r() * 9
-    const sway = 6 + r() * 14
+    const sway = (6 + r() * 14) * k
     const begin = -(r() * dur)
     out.push(
       `<circle cx="0" cy="0" r="${size.toFixed(2)}" fill="#ffffff" opacity="${(0.55 + r() * 0.45).toFixed(2)}">` +
-        `<animateTransform attributeName="transform" type="translate" values="${x.toFixed(0)},2; ${(x + sway).toFixed(0)},${(H / 2).toFixed(0)}; ${x.toFixed(0)},${H - 2}" dur="${dur.toFixed(1)}s" begin="${begin.toFixed(1)}s" repeatCount="indefinite"/>` +
+        `<animateTransform attributeName="transform" type="translate" values="${x.toFixed(1)},${(v.y + 2 * k).toFixed(1)}; ${(x + sway).toFixed(1)},${(v.y + v.h / 2).toFixed(1)}; ${x.toFixed(1)},${(v.y + v.h - 2 * k).toFixed(1)}" dur="${dur.toFixed(1)}s" begin="${begin.toFixed(1)}s" repeatCount="indefinite"/>` +
         `</circle>`,
     )
   }
   return out.join('')
 }
 
-function stars(): string {
+function stars(v: Rect, k: number): string {
   const r = rng(42)
   let s = ''
-  for (let k = 0; k < 28; k++) {
-    const x = 4 + r() * (W - 28)
-    const y = r() * 120
-    s += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(0.5 + r()).toFixed(1)}" fill="#fff" opacity="0.6"><animate attributeName="opacity" values="0.2;0.8;0.2" dur="${(2 + r() * 4).toFixed(1)}s" repeatCount="indefinite"/></circle>`
+  for (let n = 0; n < 28; n++) {
+    const x = v.x + 4 * k + r() * (v.w - 28 * k)
+    const y = v.y + r() * Math.min(120, v.h * 0.3)
+    s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${((0.5 + r()) * k).toFixed(2)}" fill="#fff" opacity="0.6"><animate attributeName="opacity" values="0.2;0.8;0.2" dur="${(2 + r() * 4).toFixed(1)}s" repeatCount="indefinite"/></circle>`
   }
   return s
 }
 
 // 다각형을 그림 테두리(0..W, 0..H) 안으로 잘라요. 앱이 SVG 자르기를 무시해도 밖으로 안 나가게.
 type P = readonly [number, number]
-function clipToFrame(poly: readonly P[]): string {
+function clipTo(poly: readonly P[], v: Rect): string {
+  const x0 = v.x, y0 = v.y, x1 = v.x + v.w, y1 = v.y + v.h
   const edges: Array<[(q: P) => boolean, (a: P, b: P) => P]> = [
-    [q => q[0] >= 0, (a, b) => [0, a[1] + ((b[1] - a[1]) * (0 - a[0])) / (b[0] - a[0])]],
-    [q => q[0] <= W, (a, b) => [W, a[1] + ((b[1] - a[1]) * (W - a[0])) / (b[0] - a[0])]],
-    [q => q[1] >= 0, (a, b) => [a[0] + ((b[0] - a[0]) * (0 - a[1])) / (b[1] - a[1]), 0]],
-    [q => q[1] <= H, (a, b) => [a[0] + ((b[0] - a[0]) * (H - a[1])) / (b[1] - a[1]), H]],
+    [q => q[0] >= x0, (a, b) => [x0, a[1] + ((b[1] - a[1]) * (x0 - a[0])) / (b[0] - a[0])]],
+    [q => q[0] <= x1, (a, b) => [x1, a[1] + ((b[1] - a[1]) * (x1 - a[0])) / (b[0] - a[0])]],
+    [q => q[1] >= y0, (a, b) => [a[0] + ((b[0] - a[0]) * (y0 - a[1])) / (b[1] - a[1]), y0]],
+    [q => q[1] <= y1, (a, b) => [a[0] + ((b[0] - a[0]) * (y1 - a[1])) / (b[1] - a[1]), y1]],
   ]
   let out: P[] = [...poly]
   for (const [inside, cross] of edges) {
@@ -205,40 +208,74 @@ function clipToFrame(poly: readonly P[]): string {
   return out.map(q => pt(q[0], q[1])).join(' ')
 }
 
+// 선 하나를 두께 있는 사각형으로(그래야 테두리로 자를 수 있어요).
+function band(a: P, b: P, width: number): P[] {
+  const dx = b[0] - a[0], dy = b[1] - a[1]
+  const len = Math.hypot(dx, dy) || 1
+  const nx = (-dy / len) * width / 2, ny = (dx / len) * width / 2
+  return [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]]
+}
+
+// 건물이 있는 곳만 보이게 확대할 범위. 건물이 적으면 크게 확대돼요.
+export function cropOf(xys: ReadonlyArray<readonly [number, number]>): Rect {
+  if (xys.length === 0) return { x: 0, y: 0, w: W, h: H }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (const [cx, cy] of xys) {
+    x0 = Math.min(x0, cx - 115); x1 = Math.max(x1, cx + 115)
+    y0 = Math.min(y0, cy - 165); y1 = Math.max(y1, cy + 60)
+  }
+  let w = Math.max(380, x1 - x0, ((y1 - y0) * W) / H)
+  w = Math.min(W, w)
+  const h = (w * H) / W
+  const x = Math.min(Math.max((x0 + x1) / 2 - w / 2, 0), W - w)
+  const y = Math.min(Math.max((y0 + y1) / 2 - h / 2, 0), H - h)
+  return { x, y, w, h }
+}
+
+
 export function villageSvg(list: readonly Building[]): string {
   const active = list.filter(b => b.isActive).length
   const placed = list
     .filter(b => b.slot >= 0 && b.slot < LOTS)
-    .map(b => ({ b, xy: LOT_XY[b.slot] ?? [340, 300] }))
+    .map(b => ({ b, xy: LOT_XY[b.slot] ?? ([340, 300] as const) }))
     .sort((a, z) => a.xy[1] - z.xy[1])
-  // 아이소메트릭 땅(마름모)과 길
-  const ground = `<polygon points="${clipToFrame([[W / 2, 120], [W + 60, 290], [W / 2, H + 170], [-60, 290]])}" fill="#c9d3ec"/>`
-  const ground2 = `<polygon points="${clipToFrame([[W / 2, 126], [W + 50, 290], [W / 2, H + 160], [-50, 290]])}" fill="#bcc7e4"/>`
+  const v = cropOf(placed.map(p => p.xy))
+  const k = v.w / W // 1보다 작으면 확대된 거예요(장식·글자 크기를 맞춰요)
+  const inside = (x: number, y: number, m: number) => x - m >= v.x && x + m <= v.x + v.w && y - m * 2 >= v.y && y + m * 0.5 <= v.y + v.h
+  // 아이소메트릭 땅(마름모)과 길: 모두 보이는 범위 안으로 잘라서 그려요.
+  const ground = `<polygon points="${clipTo([[W / 2, 120], [W + 60, 290], [W / 2, H + 170], [-60, 290]], v)}" fill="#c9d3ec"/>`
+  const ground2 = `<polygon points="${clipTo([[W / 2, 126], [W + 50, 290], [W / 2, H + 160], [-50, 290]], v)}" fill="#bcc7e4"/>`
   const road =
-    `<polyline points="${pt(40, 260)} ${pt(340, 410)} ${pt(640, 260)}" fill="none" stroke="#a7b2d2" stroke-width="16" stroke-linejoin="round" opacity="0.8"/>` +
-    `<polyline points="${pt(340, 150)} ${pt(340, 420)}" fill="none" stroke="#a7b2d2" stroke-width="12" opacity="0.6"/>`
+    `<polygon points="${clipTo(band([40, 260], [340, 410], 16), v)}" fill="#a7b2d2" opacity="0.8"/>` +
+    `<polygon points="${clipTo(band([340, 410], [640, 260], 16), v)}" fill="#a7b2d2" opacity="0.8"/>` +
+    `<polygon points="${clipTo(band([340, 150], [340, 420], 12), v)}" fill="#a7b2d2" opacity="0.6"/>`
+  const trees: Array<[number, number, number]> = [[60, 300, 1.1], [620, 300, 1.1], [250, 175, 0.9], [440, 172, 0.9], [30, 380, 1.2], [655, 395, 1.2]]
+  const lamps: Array<[number, number]> = [[255, 312], [430, 312]]
   const deco =
-    tree(60, 300, 1.1) + tree(620, 300, 1.1) + tree(250, 175, 0.9) + tree(440, 172, 0.9) + tree(30, 380, 1.2) +
-    tree(655, 395, 1.2) + lamp(255, 312) + lamp(430, 312) + lamp(345, 245)
+    trees.filter(([x, y]) => inside(x, y, 18)).map(([x, y, sc]) => tree(x, y, sc)).join('') +
+    lamps.filter(([x, y]) => inside(x, y, 17)).map(([x, y]) => lamp(x, y)).join('')
   const title = `작업 마을 · 건물 ${list.length}채 · 불 켜진 곳 ${active}`
+  const f = 12 * Math.max(k, 0.6)
+  const moonX = v.x + v.w - 30 * k
+  const moonY = v.y + 38 * k
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" overflow="hidden" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${v.x.toFixed(1)} ${v.y.toFixed(1)} ${v.w.toFixed(1)} ${v.h.toFixed(1)}" width="${W}" height="${H}" overflow="hidden" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif">` +
     `<defs>` +
     `<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1030"/><stop offset="1" stop-color="#2a3170"/></linearGradient>` +
     `<radialGradient id="halo"><stop offset="0" stop-color="#ffcf6b" stop-opacity="0.55"/><stop offset="1" stop-color="#ffcf6b" stop-opacity="0"/></radialGradient>` +
     `<filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>` +
-    `<clipPath id="frame"><rect width="${W}" height="${H}" rx="10"/></clipPath>` +
+    `<clipPath id="frame"><rect x="${v.x.toFixed(1)}" y="${v.y.toFixed(1)}" width="${v.w.toFixed(1)}" height="${v.h.toFixed(1)}" rx="${(10 * k).toFixed(1)}"/></clipPath>` +
     `</defs>` +
     `<g clip-path="url(#frame)">` +
-    `<rect width="${W}" height="${H}" fill="url(#sky)"/>` +
-    stars() +
-    `<circle cx="610" cy="48" r="16" fill="#f4f1d8" opacity="0.9"/><circle cx="603" cy="43" r="15" fill="#151b44" opacity="0.9"/>` +
+    `<rect x="${v.x.toFixed(1)}" y="${v.y.toFixed(1)}" width="${v.w.toFixed(1)}" height="${v.h.toFixed(1)}" fill="url(#sky)"/>` +
+    stars(v, k) +
+    `<circle cx="${moonX.toFixed(1)}" cy="${moonY.toFixed(1)}" r="${(16 * k).toFixed(1)}" fill="#f4f1d8" opacity="0.9"/><circle cx="${(moonX - 7 * k).toFixed(1)}" cy="${(moonY - 5 * k).toFixed(1)}" r="${(15 * k).toFixed(1)}" fill="#151b44" opacity="0.9"/>` +
     ground + ground2 + road +
     `<g>${placed.map(p => building(p.b, p.xy[0], p.xy[1])).join('')}</g>` +
     deco +
-    snow(70) +
-    `<rect x="10" y="10" rx="8" width="${(textWidth(title, 12) + 20).toFixed(0)}" height="26" fill="#0b0f2a" fill-opacity="0.75" stroke="#3d4580"/>` +
-    `<text x="20" y="27" font-size="12" font-weight="700" fill="#e9ecff">${esc(title)}</text>` +
+    snow(70, v, k) +
+    `<rect x="${(v.x + 10 * k).toFixed(1)}" y="${(v.y + 10 * k).toFixed(1)}" rx="${(8 * k).toFixed(1)}" width="${(textWidth(title, f) + 20 * k).toFixed(1)}" height="${(f + 14 * k).toFixed(1)}" fill="#0b0f2a" fill-opacity="0.75" stroke="#3d4580" stroke-width="${k.toFixed(2)}"/>` +
+    `<text x="${(v.x + 20 * k).toFixed(1)}" y="${(v.y + 10 * k + f + 3 * k).toFixed(1)}" font-size="${f.toFixed(1)}" font-weight="700" fill="#e9ecff">${esc(title)}</text>` +
     `</g>` +
     `</svg>`
   )
